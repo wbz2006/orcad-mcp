@@ -10,7 +10,7 @@
 原理: Capture 启动时自动 source capAutoLoad 下所有 *.tcl
 (官方文档《OrCAD Capture Tcl/Tk Extensions》1.3.1 节)。
 若安装目录不可写,可改为用户级加载: 在 %HOME%\\cdssetup\\capture\\capinit.tcl 中加一行
-    source {C:/path/orcad-mcp/agent/orcad_mcp_agent.tcl}
+    source {<repo>/agent/orcad_mcp_agent.tcl}
 """
 
 from __future__ import annotations

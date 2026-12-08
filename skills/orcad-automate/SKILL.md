@@ -11,7 +11,7 @@ description: AI 直接操作 OrCAD Capture CIS / PSpice 的完整方法论与工
 
 ## 0. 工具从哪来
 
-本机标准安装位置:`C:/path\orcad-mcp\`。开源仓库:
+先定位用户克隆的仓库目录 `<repo>`，不要假设本机安装位置。开源仓库:
 https://github.com/wbz2006/orcad-mcp (新机器先 clone + `pip install -r requirements.txt` +
 `python install_agent.py`)。
 
@@ -20,40 +20,46 @@ https://github.com/wbz2006/orcad-mcp (新机器先 clone + `pip install -r requi
 `import bridge; bridge.Bridge().ensure(); b.session().eval(tcl)` 亦可
 (注意 agent 默认连 5177,除非启动 Capture 的进程环境带了 ORCAD_MCP_PORT)。
 
-关键脚本(实验手册复刻全流程已固化,均在 orcad-mcp 根目录):
-- **`orcad_quiet.py` — 安静模式(默认):全程窗口消息驱动,不抢焦点不置顶不动鼠标**,
+通用工具在 `tools/`，从仓库根目录使用 `python -m tools.<工具名>`，Python 导入用
+`from tools import capture_guard` 等形式。示例的 `run.py` 是独立网表仿真入口；
+Capture 历史操作在各示例的 `legacy/`，执行前按其 README 核对工程状态。
+本机路径通过 `paths.py` 和 `ORCAD_WORK_DIR` / `ORCAD_EXP3_DIR` / `ORCAD_EXP4_DIR`
+设置，个人署名默认留空，按任务需要显式传入。公开图件还要检查原生打印的路径和标题栏。
+
+关键脚本:
+- **`tools/orcad_quiet.py` — 安静模式(默认):全程窗口消息驱动,不抢焦点不置顶不动鼠标**,
   标注用 pymupdf 叠写到打印出的 PDF 上。用户可同时正常使用电脑。CLI:
-  `python orcad_quiet.py --dat tran.dat --out 图.pdf --traces V(Vs) V(Vi) V(Vo) --caption "..." --name "Demo Class Demo User" [--two-frame]`(需 PSpice/Probe 已开)。
-- **`cap_open.py <opj>`** — 冷启动打开工程:自动继承 `ORCAD_MCP_PORT`,按消息处理
+  `python -m tools.orcad_quiet --dat tran.dat --out 图.pdf --traces "V(Vs)" "V(Vi)" "V(Vo)" --caption "..." [--two-frame]`(需 PSpice/Probe 已开，署名需要时加 `--name`)。
+- **`tools/cap_open.py <opj>`** — 冷启动打开工程:自动继承 `ORCAD_MCP_PORT`,按消息处理
   启动/恢复对话框,报告标题与活动 MDI 子窗口。
-- **`cap_activate.py [PAGE1]`** — 消息驱动激活原理图页(SelectPMItem + 给项目树
+- **`tools/cap_activate.py [PAGE1]`** — 消息驱动激活原理图页(SelectPMItem + 给项目树
   PostMessage 回车),解决 `GetActivePage` 报 "Command Requires SchematicView"。
-- **`quiet_print.py <窗口标题前缀> <out.pdf>`** — 对 Capture / PSpice A/D / Probe
+- **`tools/quiet_print.py <窗口标题前缀> <out.pdf>`** — 对 Capture / PSpice A/D / Probe
   已打开文档做消息驱动打印。当前脚本对首个可见 Edit 发送 `WM_SETTEXT` 后直接确认,没有回读路径;
   仅在该版本对话框已验证可接受此消息时使用。遇到 Vista 风格 Save As 对话框时不要调用该脚本,
   改为手动触发打印并在原生对话框输入路径。该脚本会删除同名输出文件并把默认打印机改为
   `Microsoft Print to PDF`,不会恢复原默认打印机;使用前选一个新路径。
-- `probe_export.py` — 物理点击模式(需要前台,仅限用户可让出电脑时;Probe 内原生标注)。
+- `tools/probe_export.py` — 物理点击模式(需要前台,仅限用户可让出电脑时;Probe 内原生标注)。
 - `tcl/prep_ic_loaded.tcl` — 参数化 IC 档切换(Rb1/VAMPL/RL/别名改名,带回读)。
-- **`capture_guard.py` — 卡顿/意外弹窗防护(所有长流程必用)**:
+- **`tools/capture_guard.py` — 卡顿/意外弹窗防护(所有长流程必用)**:
   `eval_safe(s,tcl)`(超时→自动收割意外弹窗→重试;agent 断线→等 4s 自愈;
   TCL 脚本错误→立即抛,不浪费重试)、`reap()`(按语义表收割 #32770)、
   `save_verified(s,dsn)`(File::Save + **mtime 核验落盘**)、
   `health([dsn])`(进程/假死/僵尸/残留锁/agent RTT 一屏体检)。
-  CLI: `python capture_guard.py health <dsn路径>` / `reap [--dry]`。
-- **`sch_connectivity_audit.py` — 原理图连通性裁决标准(画完必跑)**:并查集引脚级审计
+  CLI: `python -m tools.capture_guard health <dsn路径>` / `reap [--dry]`。
+- **`tools/sch_connectivity_audit.py` — 原理图连通性裁决标准(画完必跑)**:并查集引脚级审计
   (引脚热点↔导线端点↔结点),报告悬空引脚/T触无结点/十字交叉。目视与放大 PDF 都有盲区
   (V1 负极红竖线曾被误读为电池符号图形)。
-- `print_export.py` / `cap_print.py` — 打印底层函数、Capture 重启恢复(旧路径)。
-- `examples/exp3_bjt_ce/` — 画图/连线/属性的历史脚本(`tclrun.py` 可跑无 BOM 的 .tcl)。
-- **`examples/exp4_mos/relayout_fig415.py` — 实战示例:按手册图实测比例全页重排**。
+- `tools/print_export.py` / `tools/cap_print.py` — 打印底层函数、Capture 重启恢复(旧路径)。
+- `examples/exp3_bjt_ce/legacy/` — 画图/连线/属性的历史脚本(`tclrun.py` 可跑无 BOM 的 .tcl)。
+- **`examples/exp4_mos/legacy/relayout_fig415.py` — 实战示例:按手册图实测比例全页重排**。
   "量手册→坐标表→删/移/布线→结点→校验"全流程参数化;换电路/换手册图只改
   DEL/WIRE/MOVES 三张表(含基极-源极并接、坐标骨架与量法)。工作流详解见 api-notes
-  "实战实例"节。配套:crop_report_figure.py(打印 PDF→报告特写图)。
+  "实战实例"节。配套:tools/crop_report_figure.py(打印 PDF→报告特写图)。
 
 ## 1. 连接与页面
 
-1. Capture 已在运行:直接用 MCP 工具。没运行:用 **`cap_open.py <opj>`**(内部
+1. Capture 已在运行:直接用 MCP 工具。没运行:用 **`tools/cap_open.py <opj>`**(内部
    `subprocess.Popen([Capture.exe, opj], env=...)`)→ 自动处理启动/恢复对话框
    (两种:确定/取消 与 是/否,ORCAP-1680)→ 等标题出现 .opj。
    **`ORCAD_MCP_PORT=5178` 必须在 `import bridge` 之前设置,且必须传给 Capture 进程环境**,
@@ -61,7 +67,7 @@ https://github.com/wbz2006/orcad-mcp (新机器先 clone + `pip install -r requi
 2. **TCL 需要 SchematicView**(GetActivePage 报 "Command Requires SchematicView" 时):
    `SelectPMItem {PAGE1}` 只选中树节点,**还要给 `SysTreeView32` 子窗口
    `PostMessage WM_SETFOCUS` + `WM_KEYDOWN/WM_KEYUP VK_RETURN`** 才真正打开/激活页面
-   (全消息驱动,无需前台/鼠标;`cap_activate.py` 已封装)。比点 workbook 标签可靠。
+   (全消息驱动,无需前台/鼠标;`tools/cap_activate.py` 已封装)。比点 workbook 标签可靠。
 3. **恢复对话框按钮语义**:标题 `OrCAD Capture CIS`、只有 确定/取消 的那个 = 上次异常
    关闭提示,点**确定**即加载磁盘态(点取消会留在 Start Page);标题带 ORCAP-1680、
    按钮 是/否 的才是"是否恢复未保存修改",按需选否。
@@ -106,7 +112,7 @@ https://github.com/wbz2006/orcad-mcp (新机器先 clone + `pip install -r requi
   1. **所有 eval 走 `eval_safe`**,裸 eval 超时 30s×N 次循环就是"卡很久"的主因;
   2. **批量操作前先 `health(dsn)` 体检**(僵尸进程/残留锁/假死提前现形);
   3. **恢复阶梯**:reap(清意外弹窗)→ health 看假死/僵尸/残留锁 →
-     `taskkill /IM Capture.exe /F` + 删 .DSNlck + `cap_open.py` 重启。
+     `taskkill /IM Capture.exe /F` + 删 .DSNlck + `tools/cap_open.py` 重启。
      每一步等待都必须有 deadline,禁止无上限的 while 轮询。
 - **旋转**:`$inst SetRotation 0..3` 会把位号/值文本一起转,且**不能修复"文本竖排"**
   (见 api-notes 已知缺陷)。已放置元件位置用 `SetLocation`;方向尽量在
@@ -119,8 +125,8 @@ https://github.com/wbz2006/orcad-mcp (新机器先 clone + `pip install -r requi
   .PRINT TRAN V[node] 用**方括号**;.OP 出静态点。
 - **文字结果打印**(bias N.out):PSpice A/D File→Open .out → File→Print →
   再按下方的对话框检查流程处理输出路径(此对话框无 Plots 列表,OK 位置也不同)。
-- **波形打印**:默认走 `orcad_quiet.py` CLI(全消息驱动,标注 PDF 叠写);需要
-  Probe 内原生标注时才用 `probe_export.py`(前台物理模式)。流程:File→Open .dat →
+- **波形打印**:默认走 `tools/orcad_quiet.py` CLI(全消息驱动,标注 PDF 叠写);需要
+  Probe 内原生标注时才用 `tools/probe_export.py`(前台物理模式)。流程:File→Open .dat →
   Trace→Add Trace → 双坐标系:先加前 N-1 条,Plot→Add Plot to Window,再加最后一条
   (新框在顶部)→ 物理模式用 Plot→Label→Text 标注(**OK 后状态栏 "Move the text..."
   必须物理点击放置,这样才进打印**)→ File→Print。
@@ -130,7 +136,7 @@ https://github.com/wbz2006/orcad-mcp (新机器先 clone + `pip install -r requi
 - **Capture 原理图打印**:确认目标工程与 PAGE1 的 MDI 子窗口确实活动,页面尺寸/打印区域正确,
   再走 File→Print(该对话框无 Plots 列表,OK 按钮 id=1)→ Save Print Output As。
   打印对话框出现只证明已进入打印流程,不代表 PDF 已写出。
-- **文字/波形打印**可用 `quiet_print.py` 打活动子窗口;`orcad_quiet.py` CLI 负责 Probe
+- **文字/波形打印**可用 `tools/quiet_print.py` 打活动子窗口;`tools/orcad_quiet.py` CLI 负责 Probe
   (开关窗/加轨迹/双坐标系/打印/PDF 叠写标注)。这些仓库脚本目前都没有在确认前回读 Save As 路径;
   仅对已验证过的对话框自动使用。未知或 Vista 风格对话框中不要调用这些自动打印脚本,改为手动触发打印并在原生对话框输入路径。
 - 自行驱动对话框时,仅当可见 Edit 回读出的完整路径与目标一致才确认;控件不存在或回读不符时,
@@ -150,10 +156,10 @@ https://github.com/wbz2006/orcad-mcp (新机器先 clone + `pip install -r requi
 | 症状 | 原因/处理 |
 |---|---|
 | eval 一卡 30 秒、反复超时 | 模态框饿死 agent;用 `eval_safe`(自动 reap+重试),禁止裸 eval 循环 |
-| Capture 整个无响应(消息也不回) | 主窗口假死 IsHungAppWindow;消息路径已无效 → taskkill+删锁+cap_open.py |
+| Capture 整个无响应(消息也不回) | 主窗口假死 IsHungAppWindow;消息路径已无效 → taskkill+删锁+tools/cap_open.py |
 | tasklist 里多个 Capture.exe | 僵尸进程干扰判断;`health()` 列出,杀掉非窗口属主再操作 |
 | 保存后不确定存没存上 | `save_verified` 看 .DSN mtime;标题无 `*` 不可信 |
-| 冷启动后 session() 一直超时 | Capture 进程环境没带 `ORCAD_MCP_PORT`(agent 连了 5177);用 `cap_open.py` |
+| 冷启动后 session() 一直超时 | Capture 进程环境没带 `ORCAD_MCP_PORT`(agent 连了 5177);用 `tools/cap_open.py` |
 | agent 连不上/断开 | 模态对话框(先枚举 #32770 处理);端口被 MCP server 占用(直接用 MCP 工具) |
 | TCL 超时 30s | 被模态框卡住;枚举 #32770 → 读文本 → 点正确按钮 |
 | `invalid command name "\ufeffset"` | .tcl 被 PowerShell 写成 UTF-8 **带 BOM**;读时 `utf-8-sig` 或存 ASCII |

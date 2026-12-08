@@ -111,7 +111,7 @@ $pl GetReference $c;  DboTclHelper_sGetConstCharPtr $c   ;# CString 都这样读
   但表达式框 WM_SETTEXT 会被 MFC 重置,需真实键盘;时间预算内未走通,留待后续。
 
 ## 软件自身导出 PDF(打印自动化)——2026-10-29 在 exp3 环境验证通过
-工具:`orcad-mcp/print_export.py`(波形/bias/原理图三份 PDF)、`cap_print.py`(Capture 重启+切页+打印)。
+工具:`orcad-mcp/tools/print_export.py`(波形/bias/原理图三份 PDF)、`tools/cap_print.py`(Capture 重启+切页+打印)。
 
 - **菜单操作不要点屏幕坐标**:用 ctypes `GetMenu/GetSubMenu/GetMenuItemID` 枚举菜单树,`PostMessage(hwnd, WM_COMMAND, id, 0)` 异步触发(不会被模态对话框阻塞,SendMessage 会)。菜单文本匹配 `norm(s)=s.split('\t')[0]` 去掉 `&` 和尾点;注意 PSpice 菜单是 **"Add Trace..."(单数)**。
 - **读控件文本**:MFC 对话框是 Unicode,`WM_GETTEXT` 缓冲按 `L*2` 字节 utf-16-le 解码再 `split('\x00')[0]`;按 `L` 字节切会把 ASCII 读成 `'A\x00n\x00…'` 乱码。
@@ -163,8 +163,8 @@ $pl GetReference $c;  DboTclHelper_sGetConstCharPtr $c   ;# CString 都这样读
 - **CommentGraphic 的 SetLocation 不动文字**:图注/文本的显示位置由显示属性持有,
   锚点 GetLocation 恒 (0,0),挪锚点无视觉效果。要动文字得改其显示属性位置(未做)。
   报告裁剪图改为**不含图注**(Word 排版另写图注,更规范)。
-## 安静模式:自动化不抢前台 (2026-10-29, orcad_quiet.py)
-用户要在自动化运行时同时用电脑 → 禁止一切前台操作。orcad-mcp/orcad_quiet.py 实现:
+## 安静模式:自动化不抢前台 (2026-10-29, tools/orcad_quiet.py)
+用户要在自动化运行时同时用电脑 → 禁止一切前台操作。orcad-mcp/tools/orcad_quiet.py 实现:
 - **消息驱动**:菜单 PostMessage、对话框按钮 BM_CLICK(SendMessage)、文本 WM_SETTEXT、
   列表 LB_SETSEL。当前打印路径会对 Save As 首个 Edit 发送 `WM_SETTEXT` 后提交,不回读路径;
   只在已验证过的文件对话框中使用,未知或不接受消息的对话框应跳过该自动打印流程并手动保存。
@@ -181,8 +181,8 @@ $pl GetReference $c;  DboTclHelper_sGetConstCharPtr $c   ;# CString 都这样读
 
 ## v5 实战补充(2026-10-29 第6轮,全消息驱动冷启动→切页→打印)
 
-工具:`cap_open.py`(冷启动+恢复框)、`cap_activate.py`(切页)、`quiet_print.py`
-(任意窗口打印)、`orcad_quiet.py --dat ...`(Probe 全流程 CLI)。
+工具:`tools/cap_open.py`(冷启动+恢复框)、`tools/cap_activate.py`(切页)、`tools/quiet_print.py`
+(任意窗口打印)、`tools/orcad_quiet.py --dat ...`(Probe 全流程 CLI)。
 
 ### 冷启动与端口
 
@@ -251,17 +251,17 @@ set inst [$pg NewPlacedInst $st [CStr "RL"] [CStr "R"] $part $dev $loc $rot]
 ### 安静打印一条命令
 
 ```bat
-python quiet_print.py "OrCAD Capture" out_sch.pdf
-python quiet_print.py "PSpice A/D"    out_bias.pdf
-python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
-  --traces V(Vs) V(Vi) V(Vo) --caption "..." --name "Demo Class Demo User" --two-frame
+python -m tools.quiet_print "OrCAD Capture" out_sch.pdf
+python -m tools.quiet_print "PSpice A/D"    out_bias.pdf
+python -m tools.orcad_quiet --dat tran.dat --out out_tran.pdf ^
+  --traces V(Vs) V(Vi) V(Vo) --caption "..." --name "可选署名" --two-frame
 ```
 
 - 三者都是 File>Print(PostMessage WM_COMMAND)→ 打印框默认按钮 `BM_CLICK`
-  → Save As。`quiet_print.py`、`print_export.py` 和 `orcad_quiet.py` 当前都对首个可见 Edit 发送
+  → Save As。`tools/quiet_print.py`、`tools/print_export.py` 和 `tools/orcad_quiet.py` 当前都对首个可见 Edit 发送
   `WM_SETTEXT` 后确认,没有先回读路径;exp3 中该对话框曾接受消息,但不能据此推断其它 Windows
   文件对话框也接受。未知或已知不接受消息的对话框不要调用这些自动打印脚本,改为手动触发打印并输入路径。
-- 打印前目标文档必须已打开并处于活动子窗口;Capture 还要先 `cap_activate.py`。
+- 打印前目标文档必须已打开并处于活动子窗口;Capture 还要先 `tools/cap_activate.py`。
 - 打完必须 pymupdf 读文本/渲染核验(大小相近不能证明内容对)。
 
 ## 原理图"重构后核验"铁律 (2026-10-29 实验4 地线重构)
@@ -287,7 +287,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
 - 打印/核验分工:GUI 连通性错误只影响原理图 PDF;若仿真数据来自自包含 .cir
   (psp_cmd 复跑),页面断线不影响已交付数据——先修图,不必重跑仿真。
 
-## 卡顿与意外弹窗:硬超时与自动恢复 (2026-10-29, capture_guard.py)
+## 卡顿与意外弹窗:硬超时与自动恢复 (2026-10-29, tools/capture_guard.py)
 
 **"卡很久"只有四类根因**,全部有对策,不要每次重新猜:
 (a) 模态对话框饿死 agent 定时器 → 每次 eval 白等 30s 超时,脚本里连环 eval 就是连环卡;
@@ -307,7 +307,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
   .DSN mtime(settle=10s)。返回 'saved'/'no-change'(无修改可存,非故障);
   mtime 不动且存在弹窗时抛诊断(另存为=设计未命名,需流程显式给路径)。
 - `capture_guard.health(opj=None)`:一屏体检——主窗口/假死/僵尸/弹窗/残留锁
-  (锁在 Capture 运行中=正常)/agent ping。CLI: `python capture_guard.py health <dsn>`。
+  (锁在 Capture 运行中=正常)/agent ping。CLI: `python -m tools.capture_guard health <dsn>`。
 
 ### reap 语义表(历史实证)
 
@@ -323,7 +323,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
 ### 实践守则
 
 - 裸 `s.eval` 只允许出现在一行式试探里;任何循环/批量流程必须 eval_safe。
-- 每个等待都要有 deadline + 升级路径(reap→health→taskkill+删锁+cap_open.py),
+- 每个等待都要有 deadline + 升级路径(reap→health→taskkill+删锁+tools/cap_open.py),
   禁止无上限 while 轮询;eval 单次 ≤20s(默认),不要为了"保险"调到 60s——
   那正是卡顿时长的来源。
 - 批量操作(重构/多页打印)前跑一次 `health(dsn)`;结束后再跑一次确认无残留。
@@ -331,11 +331,11 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
   裸 SendMessage 会把自己也挂死(capture_guard._msg 已封装)。
 - 僵尸判定 = exe_pids() − capture_pids()(有映像无窗口);tasklist 慢,只在 health 用。
 
-## 连通性裁决标准:引脚级审计 (2026-10-29, sch_connectivity_audit.py)
+## 连通性裁决标准:引脚级审计 (2026-10-29, tools/sch_connectivity_audit.py)
 
 - **目视与放大 PDF 核验都有盲区**。实验4 实证:V1(5V) 负极悬空,红竖线贴着电池符号,
   两轮 150dpi 放大核验都把它误读为符号自身图形;用户目视反而发现了。
-- **画完/改完原理图必跑** `python sch_connectivity_audit.py PAGE1 ...`:
+- **画完/改完原理图必跑** `python -m tools.sch_connectivity_audit PAGE1 ...`:
   dump 引脚热点(GetOffsetHotSpot)+导线端点+结点 → 并查集 → 报告
   悬空引脚(按宿主元件位置)/T-TOUCH无结点(端点落另一根线中间且无结点=电气断开)/
   十字交叉(提示,不连通)。
@@ -368,7 +368,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
   (NewJunctionsIter 不存在,NewObjectsAtPointIter 只返回端点对象)。
 - **移动元件带位号/值文本一起走**,已放置元件平移安全;值类操作无崩溃风险。
 - 对照手册图复核时,先比"拓扑骨架"(同轴/直落/母线拉通/地挂母线)再比标签位置;
-  交付前跑 `sch_connectivity_audit.py` + 渲染对照,两道闸都过才算完。
+  交付前跑 `tools/sch_connectivity_audit.py` + 渲染对照,两道闸都过才算完。
 
 ### 符号引脚几何与"穿符号"检查 (2026-10-29 第三轮)
 
@@ -379,7 +379,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
 - **电源符号标准位**(共源/共射放大器左侧):顶部引脚距栅极线 20、底部引脚距
   母线 10。V2→(260,420)/V3→(260,430),引脚统一 (270,420)/(270,460),
   上引 (270,420)-(270,400),下引 (270,460)-(270,470)。
-- **审计新增穿符号检查**(sch_connectivity_audit.py 已内置):判据 = 导线端点
+- **审计新增穿符号检查**(tools/sch_connectivity_audit.py 已内置):判据 = 导线端点
   落在"引脚包络核"(pins bbox ±5)内且不是引脚,或导线整体横穿核。
   **不要用 GetBoundingBox 做这个判据**——它把显示属性文本(值标签/属性块)也
   包进包围盒,贴标签的导线全部误报。
@@ -388,7 +388,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
 - 三道闸缺一不可:引脚级电气审计(悬空/T触)+ 穿符号几何审计 + PDF 渲染对照。
   前两道机器把关,渲染对照只看机器查不到的观感(比例/标签位置)。
 
-### 报告用图: 从打印 PDF 裁电路特写 (2026-10-29, crop_report_figure.py)
+### 报告用图: 从打印 PDF 裁电路特写 (2026-10-29, tools/crop_report_figure.py)
 
 - 手册书里的"原理图插图" = 标准图纸裁掉图框的样子。报告排版用**裁剪 PNG**,
   整页 PDF 留作软件打印证据。
@@ -401,9 +401,9 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
   必须用 words 级处理。
 - GetBoundingBox 含显示属性文本,同样不适合做定位。
 
-## 实战实例:按手册图复刻全页重排 (2026-10-29 第四轮, examples/exp4_mos/relayout_fig415.py)
+## 实战实例:按手册图复刻全页重排 (2026-10-29 第四轮, examples/exp4_mos/legacy/relayout_fig415.py)
 
-完整案例脚本:`examples/exp4_mos/relayout_fig415.py` —— 量手册 → 坐标表 → 删/移/布线
+完整案例脚本:`examples/exp4_mos/legacy/relayout_fig415.py` —— 量手册 → 坐标表 → 删/移/布线
 → 结点 → save_verified,四步全部参数化。换电路/换手册图时只改 DEL/WIRE/MOVES 三张表。
 
 **工作流(重排任何"与手册不一致"的页面都按这个顺序):**
@@ -419,7 +419,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
 6. **结点**:只有"端点落在另一根线中间"的 T 点才 PlaceJunction;≥3 线端点相接
    自动画圆点。
 7. **闸门**:save_verified(mtime)→ sch_connectivity_audit(悬空/横穿/T触)→
-   打印 PDF → crop_report_figure.py 报告特写图。
+   打印 PDF → tools/crop_report_figure.py 报告特写图。
 
 本案例的两个特殊点:
 - **基极-源极并接**:手册要求基极与源极同一条线入地 → 符号旁 10 单位短接线 +
@@ -444,7 +444,7 @@ python orcad_quiet.py --dat tran.dat --out out_tran.pdf ^
   $g GetWire $st 返回非 NULL(=NULL 即悬空,别只看坐标)。
 - 核对顺序:CloseProject → Open opj → OPage → 重读 GetPartInstCount/GetWireCount/
   GetPageWidth(重开后计数与页面尺寸不变才算落盘);打印 PDF→pymupdf 渲染对照手册图。
-- 本例工程 C:/orcad-work/OrCAD/auto/ex5-example/:编号 tcl 脚本(01~23 逐步演进)+
+- 本例工程 <work-dir>/ex5-example/:编号 tcl 脚本(01~23 逐步演进)+
   verification/session.jsonl(每步脚本/结果/错误留档)+ 最终 PDF/PNG 对照 reference-fig5-4.png。
   新电路从零画页可整流程照抄。
 

@@ -1,0 +1,4 @@
+* BJT common-emitter amplifier: operating point
+.INC "ce.inc"
+.OP
+.END

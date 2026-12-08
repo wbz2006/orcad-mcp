@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
+.venv/
 
 # 生成的手册文本(从本机 OrCAD 安装提取,见 tools/extract_manual.py)
 docs/*.txt
@@ -15,6 +16,17 @@ docs/*.txt
 DBK/
 *-pspicefiles/
 pins.json
+outputs/
+local/
+*.log
+*.pdf
+*.sim
+*.net
+elev_test.txt
+HANDOFF.md
+.env
+.env.*
+*.local.json
 
 # OrCAD/PSpice 生成的中间文件
 *.opj

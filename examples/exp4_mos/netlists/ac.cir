@@ -1,0 +1,6 @@
+* NMOS common-source amplifier: AC frequency sweep
+.INC "mos.inc"
+.AC DEC 100 10 100MEG
+.PROBE
+.PRINT AC VDB[Drain] VP[Drain]
+.END

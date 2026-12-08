@@ -1,0 +1,6 @@
+* BJT common-emitter amplifier: transient response
+.INC "ce.inc"
+.TRAN 1u 5m 0 1u
+.PROBE
+.PRINT TRAN V[Vs] V[Vi] V[Vo]
+.END

@@ -1,0 +1,4 @@
+* NMOS common-source amplifier: operating point
+.INC "mos.inc"
+.OP
+.END

@@ -35,8 +35,8 @@ xcopy /E /I skills\orcad-automate %USERPROFILE%\.agents\skills\orcad-automate
 
 | 脚本 | 用途 |
 |---|---|
-| `orcad_quiet.py` | **安静模式**:全程窗口消息驱动,不抢焦点不动鼠标;标注用 pymupdf 叠写到打印出的 PDF |
-| `probe_export.py` | 物理点击模式(需前台):Probe 加轨迹/双坐标系/原生标注/打印 |
-| `cap_open.py` / `cap_activate.py` / `cap_print.py` | Capture 冷启动、切页、打印 |
+| `tools/orcad_quiet.py` | **安静模式**:全程窗口消息驱动,不抢焦点不动鼠标;标注用 pymupdf 叠写到打印出的 PDF |
+| `tools/probe_export.py` | 物理点击模式(需前台):Probe 加轨迹/双坐标系/原生标注/打印 |
+| `tools/cap_open.py` / `tools/cap_activate.py` / `tools/cap_print.py` | Capture 冷启动、切页、打印 |
 | `bridge.py` / `server.py` / `agent/` | MCP 服务器与 TCL agent |
 | `tcl/prep_ic_loaded.tcl` | 参数化切换静态工作点档位(Rb1/VAMPL/RL/别名) |
